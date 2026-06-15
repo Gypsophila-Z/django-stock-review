@@ -1,0 +1,203 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-hans">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}StockReview Pro{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --card-soft: #253247;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --line: #334155;
+            --blue: #3b82f6;
+            --red: #ef4444;
+            --green: #10b981;
+            --orange: #f59e0b;
+            --gold: #fbbf24;
+        }
+        * { box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        }
+        a { color: inherit; text-decoration: none; }
+        .navbar-terminal {
+            min-height: 64px;
+            background: rgba(15, 23, 42, .96);
+            border-bottom: 1px solid var(--line);
+            backdrop-filter: blur(10px);
+        }
+        .brand-mark {
+            width: 34px; height: 34px; border-radius: 10px;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, var(--blue), #8b5cf6);
+            box-shadow: 0 8px 22px rgba(59, 130, 246, .3);
+        }
+        .sidebar, .offcanvas-terminal {
+            background: #111c31;
+            border-right: 1px solid var(--line);
+        }
+        .sidebar {
+            min-height: calc(100vh - 64px);
+            padding: 1.25rem .8rem;
+            position: sticky;
+            top: 64px;
+            height: calc(100vh - 64px);
+            overflow-y: auto;
+        }
+        .sidebar-title {
+            color: var(--muted);
+            font-size: .72rem;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            padding: .75rem .8rem .45rem;
+        }
+        .sidebar .nav-link, .offcanvas-terminal .nav-link {
+            color: #cbd5e1;
+            border-radius: .65rem;
+            margin: .15rem 0;
+            padding: .68rem .8rem;
+            font-size: .92rem;
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active,
+        .offcanvas-terminal .nav-link:hover, .offcanvas-terminal .nav-link.active {
+            color: #fff;
+            background: rgba(59, 130, 246, .17);
+        }
+        .sidebar .nav-link.active, .offcanvas-terminal .nav-link.active { border-left: 3px solid var(--blue); }
+        .content-wrap { padding: 1.35rem; }
+        .terminal-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: .9rem;
+            box-shadow: 0 10px 30px rgba(2, 6, 23, .18);
+        }
+        .terminal-card .card-header { background: transparent; border-bottom: 1px solid var(--line); color: var(--text); }
+        .section-title { font-size: 1rem; font-weight: 700; margin: 0; }
+        .text-muted-terminal { color: var(--muted) !important; }
+        .metric-value { font-size: 1.75rem; font-weight: 800; letter-spacing: -.03em; }
+        .metric-icon {
+            width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+            border-radius: .75rem; font-size: 1.2rem;
+        }
+        .bg-blue-soft { background: rgba(59,130,246,.15); color: #60a5fa; }
+        .bg-green-soft { background: rgba(16,185,129,.15); color: #34d399; }
+        .bg-orange-soft { background: rgba(245,158,11,.15); color: #fbbf24; }
+        .bg-red-soft { background: rgba(239,68,68,.15); color: #f87171; }
+        .bg-gold-soft { background: rgba(251,191,36,.15); color: #fbbf24; }
+        .border-risk-danger { border-left: 4px solid var(--red) !important; }
+        .border-risk-warning { border-left: 4px solid var(--orange) !important; }
+        .border-risk-info { border-left: 4px solid var(--blue) !important; }
+        .border-risk-success { border-left: 4px solid var(--green) !important; }
+        .table-terminal { color: var(--text); margin-bottom: 0; }
+        .table-terminal > :not(caption) > * > * { background: transparent; color: inherit; border-color: var(--line); vertical-align: middle; }
+        .table-terminal thead th { color: var(--muted); font-size: .78rem; font-weight: 600; }
+        .table-terminal tbody tr:hover > * { background: rgba(148,163,184,.045); }
+        .form-control, .form-select { color: var(--text); background-color: #111c31; border-color: var(--line); }
+        .form-control:focus, .form-select:focus { color: var(--text); background-color: #111c31; border-color: var(--blue); box-shadow: 0 0 0 .2rem rgba(59,130,246,.14); }
+        .form-control::placeholder { color: #64748b; }
+        .form-select option { background: #111c31; color: var(--text); }
+        .dropdown-menu { background: var(--card); border-color: var(--line); }
+        .dropdown-item { color: var(--text); }
+        .dropdown-item:hover { color: #fff; background: var(--card-soft); }
+        .nav-tabs { border-bottom-color: var(--line); }
+        .nav-tabs .nav-link { color: var(--muted); border: 0; border-bottom: 2px solid transparent; }
+        .nav-tabs .nav-link:hover { color: var(--text); }
+        .nav-tabs .nav-link.active { color: #fff; background: transparent; border-bottom-color: var(--blue); }
+        .pagination .page-link { background: var(--card); border-color: var(--line); color: var(--text); }
+        .pagination .page-item.active .page-link { background: var(--blue); border-color: var(--blue); }
+        .progress { background: #0f172a; height: .48rem; }
+        .badge-gold { background: rgba(251,191,36,.18); color: #fbbf24; }
+        .badge-silver { background: rgba(203,213,225,.16); color: #e2e8f0; }
+        .badge-oil { background: rgba(245,158,11,.18); color: #fbbf24; }
+        .badge-tech { background: rgba(16,185,129,.18); color: #34d399; }
+        .chart-box { width: 100%; height: 330px; }
+        .chart-box-sm { width: 100%; height: 265px; }
+        .footer-terminal { color: var(--muted); border-top: 1px solid var(--line); }
+        .alert { border-color: transparent; }
+        .alert-danger { background: rgba(239,68,68,.12); color: #fecaca; }
+        .alert-warning { background: rgba(245,158,11,.12); color: #fde68a; }
+        .alert-info { background: rgba(59,130,246,.12); color: #bfdbfe; }
+        .alert-success { background: rgba(16,185,129,.12); color: #bbf7d0; }
+        .btn-outline-light { border-color: #475569; color: #e2e8f0; }
+        .btn-outline-light:hover { color: #fff; background: #334155; border-color: #475569; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .task-progress { min-width: 150px; }
+        .price-up { color: var(--red) !important; }
+        .price-down { color: var(--green) !important; }
+        code { color: #93c5fd; }
+        @media (max-width: 767.98px) {
+            .content-wrap { padding: .9rem; }
+            .metric-value { font-size: 1.45rem; }
+            .chart-box { height: 280px; }
+            .brand-text { font-size: .96rem; }
+            .navbar-actions { gap: .4rem !important; }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+<nav class="navbar navbar-expand navbar-dark navbar-terminal sticky-top px-2 px-md-3">
+    <div class="container-fluid px-0">
+        <button class="btn btn-sm btn-outline-light d-md-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="打开菜单"><i class="bi bi-list"></i></button>
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{% url 'market:dashboard' %}">
+            <span class="brand-mark"><i class="bi bi-graph-up-arrow"></i></span>
+            <span class="brand-text">StockReview <span class="text-primary">Pro</span></span>
+        </a>
+        <div class="ms-auto d-flex align-items-center gap-3 navbar-actions">
+            <span class="d-none d-lg-inline text-muted-terminal small"><i class="bi bi-calendar3 me-1"></i>{% now "Y年m月d日" %}</span>
+            <span class="badge rounded-pill text-bg-{{ market_status.class }}"><i class="bi {{ market_status.icon }} me-1"></i>{{ market_status.label }}</span>
+            <span class="d-none d-xl-inline badge rounded-pill {% if dsa_enabled %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %}"><i class="bi bi-cpu me-1"></i>{% if dsa_enabled %}DSA在线模式{% else %}DSA离线演示{% endif %}</span>
+            <a class="btn btn-sm btn-outline-light position-relative" href="{% url 'market:analysis_tasks' %}" aria-label="AI分析任务">
+                <i class="bi bi-bell"></i>{% if pending_ai_task_count %}<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{{ pending_ai_task_count }}</span>{% endif %}
+            </a>
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-light dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-person-circle"></i><span class="d-none d-md-inline ms-1">{{ request.user.username }}</span></button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="/admin/"><i class="bi bi-gear me-2"></i>后台管理</a></li>
+                    <li><a class="dropdown-item" href="{% url 'market:analysis_tasks' %}"><i class="bi bi-robot me-2"></i>AI任务中心</a></li>
+                    <li><hr class="dropdown-divider border-secondary"></li>
+                    <li><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2"></i>退出登录</button></form></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<div class="offcanvas offcanvas-start offcanvas-terminal text-light" tabindex="-1" id="mobileSidebar">
+    <div class="offcanvas-header border-bottom border-secondary">
+        <h5 class="offcanvas-title"><i class="bi bi-graph-up-arrow text-primary me-2"></i>StockReview Pro</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body p-3">{% include 'market/_sidebar_nav.html' %}</div>
+</div>
+
+<div class="container-fluid">
+    <div class="row">
+        <aside class="col-md-2 d-none d-md-block sidebar">{% include 'market/_sidebar_nav.html' %}</aside>
+        <main class="col-md-10 ms-sm-auto content-wrap">
+            {% if messages %}
+                {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button></div>{% endfor %}
+            {% endif %}
+            {% block main_content %}{% endblock %}
+            <footer class="footer-terminal mt-4 py-3 d-flex justify-content-between flex-wrap gap-2 small">
+                <span>StockReview Pro · Django + DSA 智能分析桥接</span>
+                <span>仅供课程学习与研究，不构成投资建议</span>
+            </footer>
+        </main>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

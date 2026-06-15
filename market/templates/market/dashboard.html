@@ -1,0 +1,253 @@
+{% extends 'market/base.html' %}
+{% block title %}今日仪表盘 - StockReview Pro{% endblock %}
+{% block main_content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">今日交易仪表盘</h1>
+        <p class="text-muted-terminal mb-0">从市场情绪、全球商品与持仓风险三个维度完成每日复盘。</p>
+    </div>
+    <div class="d-flex gap-2"><a class="btn btn-outline-light btn-sm" href="{% url 'market:analysis_tasks' %}"><i class="bi bi-robot me-1"></i>AI任务中心</a><a class="btn btn-primary btn-sm" href="{% url 'market:review_create' %}"><i class="bi bi-plus-lg me-1"></i>新建复盘</a></div>
+</div>
+
+<section class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
+        <div class="terminal-card p-3 h-100">
+            <div class="d-flex justify-content-between"><span class="text-muted-terminal small">情绪指数</span><span class="metric-icon bg-green-soft"><i class="bi bi-thermometer-half"></i></span></div>
+            <div class="metric-value mt-2">{{ sentiment.sentiment_score }}<small class="fs-6 text-muted-terminal">/100</small></div>
+            <div class="progress mt-2"><div class="progress-bar bg-success" style="width: {{ sentiment.sentiment_score }}%"></div></div>
+            <div class="small text-success mt-2">中低位，仍有修复空间</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="terminal-card p-3 h-100">
+            <div class="d-flex justify-content-between"><span class="text-muted-terminal small">连续普涨</span><span class="metric-icon bg-blue-soft"><i class="bi bi-graph-up"></i></span></div>
+            <div class="metric-value mt-2">{{ sentiment.up_days_streak }}<small class="fs-6 text-muted-terminal">天</small></div>
+            <span class="badge bg-success-subtle text-success mt-2">正常</span>
+            <div class="small text-muted-terminal mt-2">赚钱效应延续</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="terminal-card p-3 h-100">
+            <div class="d-flex justify-content-between"><span class="text-muted-terminal small">涨停家数</span><span class="metric-icon bg-red-soft"><i class="bi bi-rocket-takeoff"></i></span></div>
+            <div class="metric-value mt-2">{{ sentiment.limit_up_count }}<small class="fs-6 text-muted-terminal">家</small></div>
+            <span class="badge bg-success-subtle text-success mt-2">正常</span>
+            <div class="small text-muted-terminal mt-2">短线热度适中</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="terminal-card p-3 h-100">
+            <div class="d-flex justify-content-between"><span class="text-muted-terminal small">AI评分均值</span><span class="metric-icon bg-orange-soft"><i class="bi bi-robot"></i></span></div>
+            <div class="metric-value mt-2">{{ ai_average_score }}</div>
+            <span class="badge {% if dsa_enabled %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %} mt-2">{% if dsa_enabled %}DSA真实数据{% else %}离线演示数据{% endif %}</span>
+            <div class="small text-muted-terminal mt-2">来自各股票最新AI报告</div>
+        </div>
+    </div>
+</section>
+
+<section class="row g-3 mb-3" id="portfolio">
+    <div class="col-xl-8">
+        <div class="terminal-card h-100">
+            <div class="card-header p-3 d-flex justify-content-between align-items-center">
+                <h2 class="section-title"><i class="bi bi-broadcast-pin text-danger me-2"></i>风险警报中心</h2>
+                <span class="badge bg-danger">{{ risk_alerts|length }} 条触发</span>
+            </div>
+            <div class="card-body p-3">
+                {% for alert in risk_alerts|slice:':3' %}
+                <div class="terminal-card p-3 mb-2 border-risk-{{ alert.ui.color }}">
+                    <div class="d-flex gap-3">
+                        <span class="metric-icon bg-{{ alert.ui.color }}-soft"><i class="bi {{ alert.ui.icon }}"></i></span>
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between gap-2 flex-wrap">
+                                <div><span class="badge text-bg-{{ alert.ui.color }} me-2">{{ alert.severity }} {{ alert.ui.label }}</span><strong>{{ alert.title }}</strong></div>
+                                <span class="small text-muted-terminal">{{ alert.stock.name|default:'全市场' }}</span>
+                            </div>
+                            <p class="small text-muted-terminal my-2">{{ alert.description }}</p>
+                            <span class="small">建议：<strong>{{ alert.suggestion }}</strong></span>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center text-muted-terminal py-5"><i class="bi bi-shield-check fs-1 d-block mb-2"></i>暂无触发警报</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="terminal-card h-100">
+            <div class="card-header p-3"><h2 class="section-title"><i class="bi bi-heart-pulse text-success me-2"></i>持仓每日体检</h2></div>
+            <div class="card-body p-3">
+                {% for row in portfolio_items %}
+                <a href="{% url 'market:stock_detail' row.item.stock.id %}" class="d-block terminal-card p-3 mb-2 border-risk-{{ row.ui.color }}">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div><strong>{{ row.item.stock.name }}</strong><div class="small text-muted-terminal">{{ row.item.stock.code }} · {{ row.item.stock.industry }}</div><div class="small mt-1">AI {{ row.report.score }}分 · {{ row.report.trend_prediction }}</div></div>
+                        <div class="text-{{ row.ui.color }} text-end"><i class="bi {{ row.ui.icon }} fs-5"></i><div class="small">{% if row.top_alert %}{{ row.top_alert.severity }}{% else %}安全{% endif %}</div></div>
+                    </div>
+                </a>
+                {% empty %}
+                <div class="text-muted-terminal text-center py-4">当前用户暂无持仓，请先导入演示数据。</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="mb-3" id="commodities">
+    <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="section-title">全球商品监测</h2><span class="small text-muted-terminal">跨市场联动信号</span></div>
+    <div class="row g-3">
+        {% for item in commodities %}
+        <div class="col-sm-6 col-xl-3">
+            <div class="terminal-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="metric-icon {% if item.code == 'XAU' %}bg-gold-soft{% elif item.code == 'WTI' %}bg-orange-soft{% else %}bg-blue-soft{% endif %}"><i class="bi {{ item.icon }}"></i></div>
+                    <span class="badge {{ item.badge_class }}">{{ item.badge }}</span>
+                </div>
+                <div class="mt-3"><span class="text-muted-terminal small">{{ item.label }}</span><div class="metric-value">{{ item.price }}</div></div>
+                <div class="{% if item.change_pct >= 0 %}price-up{% else %}price-down{% endif %} fw-semibold">{% if item.change_pct >= 0 %}+{% endif %}{{ item.change_pct }}%</div>
+                <p class="small text-muted-terminal mb-0 mt-2">{{ item.note }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="row g-3 mb-3" id="global-chart">
+    <div class="col-xl-8">
+        <div class="terminal-card h-100">
+            <div class="card-header p-3"><h2 class="section-title">黄金 vs 纳斯达克 · 7日归一化走势</h2></div>
+            <div class="card-body p-2"><div id="globalTrendChart" class="chart-box"></div></div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="terminal-card h-100">
+            <div class="card-header p-3"><h2 class="section-title">关联板块映射</h2></div>
+            <div class="card-body p-3">
+                <div class="p-3 rounded mb-2 bg-gold-soft"><strong><i class="bi bi-arrow-up-circle me-2"></i>黄金受益</strong><div class="small mt-1">山东黄金、中金黄金、赤峰黄金</div></div>
+                <div class="p-3 rounded mb-2 bg-orange-soft"><strong><i class="bi bi-arrow-up-circle me-2"></i>原油受益</strong><div class="small mt-1">中国石油、中国海油、油服设备</div></div>
+                <div class="p-3 rounded mb-2 bg-red-soft"><strong><i class="bi bi-arrow-down-circle me-2"></i>原油受损</strong><div class="small mt-1">航空、物流、化工下游</div></div>
+                <div class="p-3 rounded bg-green-soft"><strong><i class="bi bi-diagram-3 me-2"></i>纳斯达克映射</strong><div class="small mt-1">CPO、算力、服务器、AI应用</div></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="row g-3 mb-3" id="a-share">
+    <div class="col-xl-8">
+        <div class="terminal-card h-100">
+            <div class="card-header p-3 d-flex justify-content-between"><h2 class="section-title">A股行情</h2><span class="small text-muted-terminal">AI评分实时体检</span></div>
+            <div class="table-responsive">
+                <table class="table table-terminal align-middle">
+                    <thead><tr><th>代码</th><th>名称</th><th>最新价</th><th>涨跌幅</th><th>AI评分</th><th>趋势 / 建议</th><th>风险</th><th>操作</th></tr></thead>
+                    <tbody>
+                    {% for row in stock_rows %}
+                    <tr>
+                        <td class="text-muted-terminal">{{ row.stock.code }}</td>
+                        <td><strong>{{ row.stock.name }}</strong><div class="small text-muted-terminal">{{ row.stock.industry }}</div></td>
+                        <td>{{ row.price }}</td>
+                        <td class="{% if row.change < 0 %}price-down{% else %}price-up{% endif %}">{% if row.change >= 0 %}+{% endif %}{{ row.change|floatformat:2 }}%</td>
+                        <td><span class="fw-bold">{{ row.score }}</span><div class="progress mt-1" style="width:72px"><div class="progress-bar {% if row.score >= 80 %}bg-success{% elif row.score >= 60 %}bg-primary{% else %}bg-warning{% endif %}" style="width:{{ row.score }}%"></div></div></td>
+                        <td><strong class="small">{{ row.trend }}</strong><div class="small text-muted-terminal">{{ row.action }}</div></td>
+                        <td><span class="badge text-bg-{{ row.risk_class }}">{{ row.risk }}</span></td>
+                        <td><a class="btn btn-sm btn-outline-light" href="{% url 'market:stock_detail' row.stock.id %}?tab=ai">AI详情</a></td>
+                    </tr>
+                    {% empty %}<tr><td colspan="8" class="text-center text-muted-terminal py-4">请运行演示数据导入脚本</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4" id="ai-check">
+        <div class="terminal-card h-100">
+            <div class="card-header p-3 d-flex justify-content-between align-items-center"><h2 class="section-title"><i class="bi bi-robot text-primary me-2"></i>AI分析中心</h2><span class="badge {% if dsa_enabled %}text-bg-success{% else %}text-bg-warning{% endif %}">{% if dsa_enabled %}DSA在线{% else %}演示模式{% endif %}</span></div>
+            <div class="card-body p-3">
+                <div id="aiGaugeChart" class="chart-box-sm"></div>
+                <div class="small text-muted-terminal mb-2">最近任务</div>
+                {% for task in recent_tasks|slice:':3' %}
+                <a class="d-flex justify-content-between align-items-center border-top border-secondary py-2" href="{% url 'market:stock_detail' task.stock_id %}?tab=ai{% if task.status == 'pending' or task.status == 'processing' %}&task={{ task.pk }}{% endif %}">
+                    <div><strong class="small">{{ task.stock.name }}</strong><div class="small text-muted-terminal">{{ task.message|truncatechars:24 }}</div></div>
+                    <span class="badge {% if task.status == 'completed' %}text-bg-success{% elif task.status == 'failed' %}text-bg-danger{% else %}text-bg-primary{% endif %}">{{ task.get_status_display }}</span>
+                </a>
+                {% empty %}<div class="small text-muted-terminal border-top border-secondary py-3">进入股票详情页即可发起第一项分析。</div>{% endfor %}
+                <a class="btn btn-primary w-100 mt-3" href="{% url 'market:analysis_tasks' %}"><i class="bi bi-list-task me-1"></i>查看AI任务中心</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="row g-3">
+    <div class="col-xl-8">
+        <div class="terminal-card h-100">
+            <div class="card-header p-3 d-flex justify-content-between"><h2 class="section-title">山东黄金 · 7日K线</h2><span class="badge bg-gold-soft">600547</span></div>
+            <div class="card-body p-2"><div id="goldKlineChart" class="chart-box"></div></div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="terminal-card h-100">
+            <div class="card-header p-3 d-flex justify-content-between"><h2 class="section-title">最新复盘笔记</h2><a class="small text-primary" href="{% url 'market:review_list' %}">全部</a></div>
+            <div class="card-body p-3">
+                {% for note in latest_reviews %}
+                <div class="terminal-card p-3 mb-2">
+                    <div class="small text-muted-terminal">{{ note.trade_date }} · {{ note.stock.name|default:'市场复盘' }}</div>
+                    <strong class="d-block mt-1">{{ note.title }}</strong>
+                    <p class="small text-muted-terminal mb-2 mt-1">{{ note.content|truncatechars:55 }}</p>
+                    {% for tag in note.tag_list %}<span class="badge bg-primary-subtle text-primary me-1">{{ tag }}</span>{% endfor %}
+                </div>
+                {% empty %}<div class="text-center text-muted-terminal py-4">暂无复盘笔记</div>{% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const textColor = '#e2e8f0';
+    const muted = '#94a3b8';
+    const line = '#334155';
+
+    const globalChart = echarts.init(document.getElementById('globalTrendChart'));
+    globalChart.setOption({
+        backgroundColor: 'transparent',
+        tooltip: { trigger: 'axis', backgroundColor: '#0f172a', borderColor: line, textStyle: { color: textColor } },
+        legend: { data: ['黄金', '纳斯达克'], textStyle: { color: muted }, top: 8 },
+        grid: { left: 46, right: 20, top: 48, bottom: 36 },
+        xAxis: { type: 'category', boundaryGap: false, data: ['06-09','06-10','06-11','06-12','06-13','06-14','06-15'], axisLine: { lineStyle: { color: line } }, axisLabel: { color: muted } },
+        yAxis: { type: 'value', scale: true, axisLine: { show: false }, splitLine: { lineStyle: { color: 'rgba(51,65,85,.55)' } }, axisLabel: { color: muted } },
+        series: [
+            { name: '黄金', type: 'line', smooth: true, symbolSize: 7, data: [100,100.4,100.9,101.2,101.0,102.1,103.0], lineStyle: { width: 3, color: '#fbbf24' }, itemStyle: { color: '#fbbf24' }, areaStyle: { color: { type:'linear', x:0, y:0, x2:0, y2:1, colorStops:[{offset:0,color:'rgba(251,191,36,.35)'},{offset:1,color:'rgba(251,191,36,.02)'}] } } },
+            { name: '纳斯达克', type: 'line', smooth: true, symbolSize: 7, data: [100,100.8,101.4,101.0,101.9,101.5,101.1], lineStyle: { width: 3, color: '#10b981' }, itemStyle: { color: '#10b981' }, areaStyle: { color: { type:'linear', x:0, y:0, x2:0, y2:1, colorStops:[{offset:0,color:'rgba(16,185,129,.30)'},{offset:1,color:'rgba(16,185,129,.02)'}] } } }
+        ]
+    });
+
+    const gaugeChart = echarts.init(document.getElementById('aiGaugeChart'));
+    gaugeChart.setOption({
+        series: [{
+            type: 'gauge', startAngle: 210, endAngle: -30, min: 0, max: 100,
+            progress: { show: true, width: 14, roundCap: true, itemStyle: { color: '#3b82f6' } },
+            axisLine: { lineStyle: { width: 14, color: [[1, '#334155']] } },
+            axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false }, pointer: { show: false },
+            anchor: { show: false },
+            title: { show: true, offsetCenter: [0, '42%'], color: muted, fontSize: 13 },
+            detail: { valueAnimation: true, formatter: '{value}分', color: textColor, fontSize: 32, fontWeight: 'bold', offsetCenter: [0, '2%'] },
+            data: [{ value: {{ ai_average_score }}, name: '持仓AI平均评分' }]
+        }]
+    });
+
+    const klineChart = echarts.init(document.getElementById('goldKlineChart'));
+    klineChart.setOption({
+        tooltip: { trigger: 'axis', axisPointer: { type: 'cross' }, backgroundColor: '#0f172a', borderColor: line, textStyle: { color: textColor } },
+        grid: { left: 50, right: 24, top: 24, bottom: 44 },
+        xAxis: { type: 'category', data: ['06-09','06-10','06-11','06-12','06-13','06-14','06-15'], boundaryGap: true, axisLine: { lineStyle: { color: line } }, axisLabel: { color: muted } },
+        yAxis: { scale: true, splitLine: { lineStyle: { color: 'rgba(51,65,85,.55)' } }, axisLabel: { color: muted } },
+        dataZoom: [{ type: 'inside', start: 0, end: 100 }, { type: 'slider', height: 18, bottom: 5, borderColor: line, backgroundColor: '#0f172a', fillerColor: 'rgba(59,130,246,.18)', textStyle: { color: muted } }],
+        series: [{
+            name: '山东黄金', type: 'candlestick',
+            data: [[27.2,27.5,27.0,27.8],[27.5,27.7,27.3,27.9],[27.7,27.9,27.5,28.1],[27.9,28.0,27.7,28.3],[28.0,27.8,27.6,28.2],[27.8,28.3,27.7,28.5],[28.3,28.6,28.1,29.0]],
+            itemStyle: { color: '#ef4444', color0: '#10b981', borderColor: '#ef4444', borderColor0: '#10b981' }
+        }]
+    });
+
+    window.addEventListener('resize', function () { globalChart.resize(); gaugeChart.resize(); klineChart.resize(); });
+})();
+</script>
+{% endblock %}

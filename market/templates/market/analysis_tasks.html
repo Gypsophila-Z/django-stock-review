@@ -1,0 +1,67 @@
+{% extends 'market/base.html' %}
+{% block title %}AI分析任务 - StockReview Pro{% endblock %}
+{% block main_content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+    <div><h1 class="h4 fw-bold mb-1">AI分析任务中心</h1><p class="text-muted-terminal mb-0">统一查看StockReview提交给Daily Stock Analysis的任务状态。</p></div>
+    <span class="badge rounded-pill {% if dsa_enabled %}text-bg-success{% else %}text-bg-warning{% endif %} p-2"><i class="bi bi-plug me-1"></i>{% if dsa_enabled %}真实DSA模式{% else %}离线演示模式{% endif %}</span>
+</div>
+
+<div class="alert alert-info">
+    <strong>运行说明：</strong>{% if dsa_enabled %}当前已启用DSA桥接。分析任务会通过FastAPI提交，并由本页面或股票详情页轮询同步。{% else %}当前没有启用外部DSA服务，点击分析会立即生成适合答辩展示的离线报告。设置环境变量 <code>DSA_ENABLED=true</code> 后即可切换真实分析。{% endif %}
+</div>
+
+<div class="terminal-card">
+    <div class="card-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 class="section-title">任务记录</h2>
+        <div class="btn-group btn-group-sm">
+            <a class="btn {% if not status_filter %}btn-primary{% else %}btn-outline-light{% endif %}" href="{% url 'market:analysis_tasks' %}">全部</a>
+            <a class="btn {% if status_filter == 'processing' %}btn-primary{% else %}btn-outline-light{% endif %}" href="?status=processing">分析中</a>
+            <a class="btn {% if status_filter == 'completed' %}btn-primary{% else %}btn-outline-light{% endif %}" href="?status=completed">已完成</a>
+            <a class="btn {% if status_filter == 'failed' %}btn-primary{% else %}btn-outline-light{% endif %}" href="?status=failed">失败</a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-terminal align-middle">
+            <thead><tr><th>股票</th><th>状态</th><th>进度</th><th>来源</th><th>状态说明</th><th>提交时间</th><th>操作</th></tr></thead>
+            <tbody>
+            {% for task in page_obj %}
+            <tr data-task-row data-status="{{ task.status }}" {% if task.status == 'pending' or task.status == 'processing' %}data-status-url="{% url 'market:ai_task_status' task.pk %}"{% endif %}>
+                <td><strong>{{ task.stock.name }}</strong><div class="small text-muted-terminal">{{ task.stock.code }}</div></td>
+                <td><span class="badge {% if task.status == 'completed' %}text-bg-success{% elif task.status == 'failed' %}text-bg-danger{% elif task.status == 'processing' %}text-bg-primary{% else %}text-bg-secondary{% endif %}" data-task-status>{{ task.get_status_display }}</span></td>
+                <td class="task-progress"><div class="progress"><div class="progress-bar {% if task.status == 'processing' %}progress-bar-striped progress-bar-animated{% endif %}" data-task-bar style="width:{{ task.progress }}%"></div></div><div class="small text-muted-terminal mt-1"><span data-task-percent>{{ task.progress }}</span>%</div></td>
+                <td><span class="badge {% if task.source == 'dsa' %}text-bg-success{% elif task.source == 'cache' %}text-bg-info{% else %}text-bg-warning{% endif %}">{{ task.get_source_display }}</span></td>
+                <td class="small"><span data-task-message>{{ task.message|default:'--' }}</span>{% if task.error %}<div class="text-danger mt-1" data-task-error>{{ task.error|truncatechars:90 }}</div>{% else %}<div class="text-danger mt-1" data-task-error></div>{% endif %}</td>
+                <td class="small text-muted-terminal">{{ task.created_at|date:'Y-m-d H:i:s' }}</td>
+                <td><a class="btn btn-sm btn-outline-light" href="{% url 'market:stock_detail' task.stock_id %}?tab=ai{% if task.status == 'pending' or task.status == 'processing' %}&task={{ task.pk }}{% endif %}">查看</a></td>
+            </tr>
+            {% empty %}<tr><td colspan="7" class="text-center text-muted-terminal py-5">尚无任务。进入任意股票详情页，点击“开始深度排雷”。</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}<nav class="mt-3"><ul class="pagination justify-content-center">{% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}">上一页</a></li>{% endif %}<li class="page-item active"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>{% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}">下一页</a></li>{% endif %}</ul></nav>{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    document.querySelectorAll('[data-task-row][data-status-url]').forEach(function (row) {
+        const poll = function () {
+            fetch(row.dataset.statusUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (response) { return response.json(); })
+                .then(function (data) {
+                    row.querySelector('[data-task-status]').textContent = data.status_display;
+                    row.querySelector('[data-task-percent]').textContent = data.progress;
+                    row.querySelector('[data-task-bar]').style.width = data.progress + '%';
+                    row.querySelector('[data-task-message]').textContent = data.message || '--';
+                    row.querySelector('[data-task-error]').textContent = data.error || '';
+                    if (!['completed', 'failed'].includes(data.status)) window.setTimeout(poll, 2500);
+                })
+                .catch(function () { window.setTimeout(poll, 5000); });
+        };
+        window.setTimeout(poll, 1000);
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% with current=request.resolver_match.url_name %}
+<div class="sidebar-title">主菜单</div>
+<nav class="nav flex-column">
+    <a class="nav-link {% if current == 'dashboard' %}active{% endif %}" href="{% url 'market:dashboard' %}"><i class="bi bi-speedometer2 me-2"></i>今日仪表盘</a>
+    <a class="nav-link {% if current == 'stock_detail' %}active{% endif %}" href="{% url 'market:dashboard' %}#portfolio"><i class="bi bi-heart-pulse me-2"></i>持仓体检</a>
+    <a class="nav-link {% if current == 'analysis_tasks' or current == 'ai_task_status' or current == 'start_ai_analysis' %}active{% endif %}" href="{% url 'market:analysis_tasks' %}"><i class="bi bi-robot me-2"></i>AI分析任务{% if pending_ai_task_count %}<span class="badge rounded-pill text-bg-primary float-end">{{ pending_ai_task_count }}</span>{% endif %}</a>
+    <a class="nav-link {% if current == 'review_list' or current == 'review_create' or current == 'review_edit' %}active{% endif %}" href="{% url 'market:review_list' %}"><i class="bi bi-journal-text me-2"></i>复盘笔记</a>
+</nav>
+<div class="sidebar-title mt-3">市场</div>
+<nav class="nav flex-column">
+    <a class="nav-link" href="{% url 'market:dashboard' %}#a-share"><i class="bi bi-bar-chart-line me-2"></i>A股行情</a>
+    <a class="nav-link" href="{% url 'market:dashboard' %}#commodities"><i class="bi bi-globe2 me-2"></i>全球商品</a>
+    <a class="nav-link" href="{% url 'market:dashboard' %}#global-chart"><i class="bi bi-cpu me-2"></i>纳斯达克</a>
+</nav>
+<div class="sidebar-title mt-3">系统</div>
+<nav class="nav flex-column">
+    <a class="nav-link" href="/admin/"><i class="bi bi-gear me-2"></i>后台管理</a>
+    <a class="nav-link" href="{% url 'market:analysis_tasks' %}"><i class="bi bi-plug me-2"></i>DSA连接</a>
+</nav>
+{% endwith %}

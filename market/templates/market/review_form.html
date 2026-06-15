@@ -1,0 +1,27 @@
+{% extends 'market/base.html' %}
+{% block title %}{% if is_new %}新建复盘{% else %}编辑复盘{% endif %} - StockReview Pro{% endblock %}
+{% block main_content %}
+<div class="row justify-content-center">
+    <div class="col-xl-8">
+        <div class="terminal-card">
+            <div class="card-header p-3"><h1 class="h5 fw-bold mb-0">{% if is_new %}新建复盘{% else %}编辑复盘{% endif %}</h1></div>
+            <div class="card-body p-4">
+                <form method="post" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+                    {% for field in form %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text text-muted-terminal">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% endfor %}
+                    {% if note.image %}<div class="mb-3"><span class="small text-muted-terminal">当前图片</span><img src="{{ note.image.url }}" class="img-fluid rounded d-block mt-2" style="max-height:220px" alt="当前复盘图片"></div>{% endif %}
+                    <div class="d-flex gap-2"><button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i>提交保存</button><a class="btn btn-outline-light" href="{% url 'market:review_list' %}">取消</a></div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
